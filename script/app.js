@@ -338,6 +338,31 @@ async function renderView(token,url){
   finally{rendering=false;main.inert=false;main.removeAttribute('aria-busy');}
 }
 CloudUI.configureUI({icon,button,linkButton,escape,size,bind,dialog,alertMessage,prose,render,askPIN,signOut});
+function setEditorTabState(group,name){
+  group.classList.toggle('preview-active',name==='preview');
+  $$('[data-tab]',group).forEach(tab=>{
+    const active=tab.dataset.tab===name;
+    tab.classList.toggle('active',active);
+    tab.classList.toggle('ghost',!active);
+    tab.setAttribute('aria-pressed',String(active));
+  });
+}
+function enhanceEditorTabs(scope=main){
+  const groups=scope.matches?.('.editor-tabs')?[scope]:$$('.editor-tabs',scope);
+  groups.forEach(group=>{
+    if(group.dataset.tabStateReady)return;
+    group.dataset.tabStateReady='true';
+    group.setAttribute('role','group');
+    group.setAttribute('aria-label',t('content'));
+    setEditorTabState(group,'write');
+  });
+}
+document.addEventListener('click',event=>{
+  const tab=event.target.closest('[data-tab]');
+  const group=tab?.closest('.editor-tabs');
+  if(group)setEditorTabState(group,tab.dataset.tab);
+});
+new MutationObserver(()=>enhanceEditorTabs()).observe(main,{childList:true,subtree:true});
 function updateCloudStatus(){const badge=$('[data-cloud-status]');if(!badge)return;const state=Cloud.status(),key=['synced','syncing','pending','connecting','signedOut','offline'].includes(state)?state:state==='conflict'?'resolve':'syncPaused';badge.innerHTML=icon(state==='synced'?'cloud':state==='conflict'?'triangle-exclamation':state==='signedOut'?'right-to-bracket':'rotate')+`<span>${escape(t(key))}</span>`;badge.setAttribute('aria-label',t(key));badge.title=t(state.startsWith('cloud')?state:key);badge.dataset.state=state;}
 window.addEventListener('atlas-cloud',()=>{if($('.nav-link').length!==(Cloud.signedIn()?6:2))chrome();else updateCloudStatus();updateHomeActions();});
 window.addEventListener('atlas-preferences',event=>{const previousLanguage=getLanguage();prefs={...prefs,...event.detail};setLanguage(prefs.language||preferredLanguage());document.documentElement.dataset.theme=prefs.theme;if(currentPage){chrome();document.title=currentPage==='home'?`AtlasNote — ${t('tagline')}`:`${t(currentPage==='edit'?'newNote':currentPage)} — AtlasNote`;if(previousLanguage!==getLanguage()&&['home','docs','privacy','terms'].includes(currentPage))void render();}});
