@@ -25,7 +25,13 @@ async function installedIcon(size,scale=.68){
   const logo=await sharp(mark).resize(Math.round(size*scale),Math.round(size*scale),{fit:'contain',background:transparent}).png().toBuffer();
   return sharp({create:{width:size,height:size,channels:4,background:'#f8f9ff'}}).composite([{input:logo,gravity:'center'}]).png();
 }
-for(const size of [192,512])await (await installedIcon(size)).toFile(output(`../asset/icon-${size}.png`));
+// Keep the opaque Apple touch icon and maskable artwork for OS-provided masks.
+for(const size of [192,512]){
+  const original=await (await installedIcon(size)).toBuffer();
+  await fs.writeFile(output(`../asset/icon-${size}.png`),original);
+  const mask=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="white"/></svg>`);
+  await sharp(original).composite([{input:mask,blend:'dest-in'}]).png().toFile(output(`../asset/icon-rounded-${size}.png`));
+}
 await (await installedIcon(512,.58)).toFile(output('../asset/icon-maskable.png'));
 const favicon=await (await installedIcon(256,.72)).toBuffer(),header=Buffer.alloc(22);
 header.writeUInt16LE(1,2);header.writeUInt16LE(1,4);header.writeUInt16LE(1,10);header.writeUInt16LE(32,12);header.writeUInt32LE(favicon.length,14);header.writeUInt32LE(22,18);
